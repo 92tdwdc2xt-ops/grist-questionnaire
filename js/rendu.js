@@ -803,6 +803,11 @@
     var etapes = config.etapes || [];
     var etapeCourante = null;
     var envoiEnCours = false;
+    // « Envoyer une autre réponse » : si config.envoi.etapeAutreReponse désigne une étape, les réponses des autres étapes
+    // sont conservées et la personne arrive directement sur cette étape, vidée.
+    var initiales = options.valeursInitiales || null;
+    var etapeAutre = (config.envoi && config.envoi.etapeAutreReponse) || null;
+    var dernieresReponses = null;
 
     conteneur.innerHTML = "";
     conteneur.classList.add("qd-questionnaire");
@@ -845,7 +850,11 @@
       (etape.elements || []).forEach(function (el) {
         if (el.genre === "question") {
           var champ = champs[el.colonne] || { type: el.type, choix: el.choix };
-          var q = construireQuestion(el, champ, { mentionObligatoire: mention });
+          var elQ = el;
+          if (initiales && etape.id !== etapeAutre && initiales[el.id] !== undefined && initiales[el.id] !== null) {
+            elQ = Object.assign({}, el, { defaut: initiales[el.id] });
+          }
+          var q = construireQuestion(elQ, champ, { mentionObligatoire: mention });
           q.typeGrist = champ.type || el.type;
           questions[el.id] = q;
           section.appendChild(q.noeud);
@@ -1062,6 +1071,17 @@
     }
     var scoreEnvoye = null;
 
+    function reponsesActuelles() {
+      var r = {};
+      Object.keys(questions).forEach(function (id) {
+        var q = questions[id];
+        if (!visibilite.elements[id] || q.famille === "matrice" || q.famille === "fichier") { return; }
+        var v = q.lire();
+        if (!M.estVide(v)) { r[id] = v; }
+      });
+      return r;
+    }
+
     function afficherSucces() {
       var env = config.envoi || {};
       conteneur.innerHTML = "";
@@ -1079,7 +1099,9 @@
       if (env.autreReponse) {
         enfants.push(h("button", {
           type: "button", class: "fr-btn fr-btn--secondary", text: "Envoyer une autre réponse",
-          onclick: function () { monter(conteneur, options); }
+          onclick: function () {
+            monter(conteneur, Object.assign({}, options, { valeursInitiales: etapeAutre ? dernieresReponses : null }));
+          }
         }));
       }
       enfants.forEach(function (n) { conteneur.appendChild(n); });
@@ -1125,6 +1147,7 @@
       boutonSuivant.textContent = "Envoi en cours…";
       try {
         await options.envoyer(donnees.champs, donnees.fichiers);
+        dernieresReponses = reponsesActuelles();
         scoreEnvoye = scoreCourant();
         afficherSucces();
       } catch (e) {
@@ -1174,6 +1197,7 @@
       conteneur.appendChild(h("p", { text: "Ce questionnaire ne contient encore aucune étape." }));
     }
     appliquerVisibilite();
+    if (initiales && etapeAutre && visibilite.etapes[etapeAutre]) { etapeCourante = etapeAutre; afficherEtape(true); }
 
     return {
       rafraichir: appliquerVisibilite,
