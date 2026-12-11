@@ -1175,6 +1175,11 @@
         await options.envoyer(donnees.champs, donnees.fichiers);
         dernieresReponses = reponsesActuelles();
         etapeAutreActive = !!(etapeAutre && visibilite.etapes[etapeAutre]);
+        if (etapeAutreActive) {
+          var eA = config.etapes.filter(function (e) { return e.id === etapeAutre; })[0];
+          var cond = eA ? eA.elements.filter(function (x) { return x.condition; }) : [];
+          if (cond.length) { etapeAutreActive = cond.some(function (x) { return visibilite.elements[x.id]; }); }
+        }
         scoreEnvoye = scoreCourant();
         afficherSucces();
       } catch (e) {
