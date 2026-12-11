@@ -1097,17 +1097,37 @@
         enfants.push(h("div", { class: "fr-callout fr-mb-4w qd-score" }, [h("p", { class: "fr-callout__text", html: formater(msg) })]));
       }
       if (env.autreReponse) {
-        enfants.push(h("button", {
-          type: "button", class: "fr-btn fr-btn--secondary", text: "Envoyer une autre réponse",
+        var boutonsFin = [h("button", {
+          type: "button", class: "fr-btn fr-btn--secondary", text: env.boutonAutre || "Envoyer une autre réponse",
           onclick: function () {
             monter(conteneur, Object.assign({}, options, { valeursInitiales: etapeAutre ? dernieresReponses : null }));
           }
-        }));
+        })];
+        // Deuxième choix (réglages envoi.boutonTermine et envoi.messageTermine) : mettre fin à la saisie.
+        if (etapeAutre || env.boutonTermine) {
+          boutonsFin.push(h("button", {
+            type: "button", class: "fr-btn", text: env.boutonTermine || "J'ai terminé",
+            onclick: function () { afficherTermine(); }
+          }));
+        }
+        enfants.push(h("ul", { class: "fr-btns-group fr-btns-group--inline-md" }, boutonsFin.map(function (b) { return h("li", {}, [b]); })));
       }
       enfants.forEach(function (n) { conteneur.appendChild(n); });
       var alerte = conteneur.querySelector(".fr-alert");
       alerte.focus();
       if (options.titrePage) { document.title = (env.titreConfirmation || "Réponse envoyée") + " – " + (config.titre || "Questionnaire"); }
+    }
+
+    function afficherTermine() {
+      var env = config.envoi || {};
+      conteneur.innerHTML = "";
+      conteneur.appendChild(h("h1", { class: "qd-titre", text: config.titre || "Questionnaire" }));
+      conteneur.appendChild(h("div", { class: "fr-alert fr-alert--success fr-mb-4w", role: "status", tabindex: "-1" }, [
+        h("h2", { class: "fr-alert__title", text: "Merci, c'est terminé" }),
+        env.messageTermine ? h("div", { html: formater(env.messageTermine) }) : h("p", { text: "Vous pouvez fermer cette page." })
+      ]));
+      conteneur.querySelector(".fr-alert").focus();
+      if (options.titrePage) { document.title = "Terminé – " + (config.titre || "Questionnaire"); }
     }
 
     function afficherErreurEnvoi(message) {
