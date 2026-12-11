@@ -808,6 +808,7 @@
     var initiales = options.valeursInitiales || null;
     var etapeAutre = (config.envoi && config.envoi.etapeAutreReponse) || null;
     var dernieresReponses = null;
+    var etapeAutreActive = false;
 
     conteneur.innerHTML = "";
     conteneur.classList.add("qd-questionnaire");
@@ -1084,19 +1085,24 @@
 
     function afficherSucces() {
       var env = config.envoi || {};
+      // Avec etapeAutreReponse, « autre réponse » et les textes « …Autre » ne concernent que les personnes
+      // pour qui cette étape était affichée (par exemple les formateurs) ; les autres voient la confirmation simple.
+      var avecSuite = !!env.autreReponse && (!etapeAutre || etapeAutreActive);
+      var titreSucces = (avecSuite && env.titreConfirmationAutre) || env.titreConfirmation || "Votre réponse a bien été envoyée";
+      var messageSucces = (avecSuite && env.messageConfirmationAutre) || env.messageConfirmation;
       conteneur.innerHTML = "";
       var enfants = [
         h("h1", { class: "qd-titre", text: config.titre || "Questionnaire" }),
         h("div", { class: "fr-alert fr-alert--success fr-mb-4w", role: "status", tabindex: "-1" }, [
-          h("h2", { class: "fr-alert__title", text: env.titreConfirmation || "Votre réponse a bien été envoyée" }),
-          env.messageConfirmation ? h("div", { html: formater(env.messageConfirmation) }) : h("p", { text: "Merci pour votre participation." })
+          h("h2", { class: "fr-alert__title", text: titreSucces }),
+          messageSucces ? h("div", { html: formater(messageSucces) }) : h("p", { text: "Merci pour votre participation." })
         ])
       ];
       if (scoreEnvoye && config.score.afficher) {
         var msg = (config.score.message || "Votre score : {score} sur {max}.").replace(/\{score\}/g, String(scoreEnvoye.score).replace(".", ",")).replace(/\{max\}/g, String(scoreEnvoye.max).replace(".", ","));
         enfants.push(h("div", { class: "fr-callout fr-mb-4w qd-score" }, [h("p", { class: "fr-callout__text", html: formater(msg) })]));
       }
-      if (env.autreReponse) {
+      if (avecSuite) {
         var boutonsFin = [h("button", {
           type: "button", class: "fr-btn fr-btn--secondary", text: env.boutonAutre || "Envoyer une autre réponse",
           onclick: function () {
@@ -1115,7 +1121,7 @@
       enfants.forEach(function (n) { conteneur.appendChild(n); });
       var alerte = conteneur.querySelector(".fr-alert");
       alerte.focus();
-      if (options.titrePage) { document.title = (env.titreConfirmation || "Réponse envoyée") + " – " + (config.titre || "Questionnaire"); }
+      if (options.titrePage) { document.title = (titreSucces || "Réponse envoyée") + " – " + (config.titre || "Questionnaire"); }
     }
 
     function afficherTermine() {
@@ -1168,6 +1174,7 @@
       try {
         await options.envoyer(donnees.champs, donnees.fichiers);
         dernieresReponses = reponsesActuelles();
+        etapeAutreActive = !!(etapeAutre && visibilite.etapes[etapeAutre]);
         scoreEnvoye = scoreCourant();
         afficherSucces();
       } catch (e) {
